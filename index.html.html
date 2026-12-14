@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anatomy Explorer</title>
+<style>
+  :root{
+    --bg:#f2f5f9; --card:#ffffff; --ink:#1b2230; --muted:#5b6578; --line:#d5dbe5;
+    --accent:#1f6fb2; --accent-ink:#ffffff; --ok:#2a8a55; --okbg:#e3f4ea;
+    --bad:#c0392b; --badbg:#fdeceb; --lock:#e3e7ee; --stroke:#8d98ab; --done:#7cc4bd; --chip:#eef2f8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#10141b; --card:#1a202a; --ink:#eaeef5; --muted:#a2adc0; --line:#313a49;
+      --accent:#6db3ee; --accent-ink:#0d1219; --ok:#6fd09a; --okbg:#153324;
+      --bad:#f08a7e; --badbg:#3a1f1c; --lock:#262d39; --stroke:#5d697e; --done:#4fa8a1; --chip:#242c38;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+  .wrap{max-width:1000px;margin:0 auto;padding:16px}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  h1{margin:0;font-size:1.6rem}
+  .sub{margin:2px 0 12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .prow{display:flex;align-items:center;gap:12px}
+  .bar{flex:1;height:16px;background:var(--chip);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+  .bar > div{height:100%;width:0;background:var(--ok);transition:width .5s ease}
+  .pct{font-weight:800;font-size:1.4rem;min-width:70px;text-align:right}
+  .meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:6px;color:var(--muted);font-size:.95rem}
+  .rank{font-weight:700;color:var(--accent)}
+  .game{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:14px;align-items:start}
+  @media (max-width:700px){.game{grid-template-columns:1fr}}
+  .figure{text-align:center;margin-bottom:0}
+  .figure svg{width:100%;max-height:62vh;height:auto;display:block;margin:0 auto}
+  .figcap{color:var(--muted);font-size:.85rem;margin:6px 0 0}
+
+  /* body parts */
+  .part{fill:var(--lock);stroke:var(--stroke);stroke-width:1.5;stroke-dasharray:4 3;transition:fill .5s;cursor:pointer}
+  .part.done{stroke-dasharray:none;fill:var(--done)}
+  .part.current{stroke:#d35400;stroke-width:2.5;stroke-dasharray:none;animation:pulse .8s ease-in-out infinite alternate}
+  .part.peek{stroke:#e67e22;stroke-width:3.5;stroke-dasharray:none}
+  .line{fill:none;stroke-linecap:round}
+  .organ{opacity:0;pointer-events:none;transition:opacity .4s}
+  .organ.show{opacity:1;pointer-events:auto}
+  @keyframes pulse{from{fill:#ffd166}to{fill:#ff9f1c}}
+
+  /* question panel */
+  .qhead{color:var(--muted);font-size:.92rem;margin:0}
+  .qtext{margin:2px 0 12px;font-size:1.35rem}
+  .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .opt{display:flex;align-items:center;gap:10px;text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);
+       border-radius:12px;padding:12px;font:inherit;font-size:1.05rem;cursor:pointer}
+  .opt .k{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--chip);font-size:.8rem;font-weight:700}
+  .opt:hover:not(:disabled){border-color:var(--accent)}
+  .opt.correct{border-color:var(--ok);background:var(--okbg);color:var(--ink);opacity:1}
+  .opt.wrong{border-color:var(--bad);background:var(--badbg);animation:shake .35s}
+  .opt:disabled{cursor:default}
+  .opt:disabled:not(.correct):not(.wrong){opacity:.55}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .msg{min-height:1.6em;margin:12px 0 0;font-weight:700}
+  .msg.good{color:var(--ok)} .msg.warn{color:var(--bad)} .msg.note{color:var(--muted);font-weight:500}
+  .fact{display:none;margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--chip);color:var(--ink)}
+  .fact.show{display:block}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .list{max-height:230px;overflow:auto;position:relative;border:1px solid var(--line);border-radius:10px}
+  ol.levels{list-style:none;margin:0;padding:0}
+  .lvl{display:flex;gap:10px;width:100%;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 10px;font:inherit;cursor:pointer}
+  .lvl .ic{width:22px;text-align:center}
+  .lvl.done{background:var(--okbg)}
+  .lvl.cur{background:var(--chip);font-weight:700}
+  .lvl.lock{color:var(--muted)}
+  h3{margin:0 0 8px;font-size:1rem}
+
+  /* final overlay */
+  #final{display:none;position:fixed;inset:0;z-index:100;background:rgba(8,12,20,.85);align-items:center;justify-content:center;padding:16px}
+  #final.show{display:flex}
+  #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .cert{position:relative;max-width:460px;width:100%;text-align:center;background:var(--card);color:var(--ink);border:3px solid #e0b341;border-radius:18px;padding:26px 20px}
+  .cert h2{margin:6px 0;font-size:1.7rem}
+  .cert .big{font-size:1.25rem;font-weight:800;color:var(--accent);margin:6px 0 10px}
+  .cert .icon{font-size:3rem}
+  @media (prefers-reduced-motion: reduce){
+    .part.current{animation:none;fill:#ffd166}
+    .opt.wrong{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Anatomy Explorer</h1>
+      <p class="sub">Name each highlighted part to unlock the next level, from head to toe. Unlock the whole body!</p>
+    </div>
+    <button class="btn" id="soundBtn" type="button" aria-pressed="true">Sound: on</button>
+  </div>
+
+  <div class="card">
+    <div class="prow">
+      <div class="bar" id="barWrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+      <div class="pct" id="pct">0%</div>
+    </div>
+    <div class="meta"><span id="count"></span><span class="rank" id="rank"></span></div>
+  </div>
+
+  <div class="game">
+    <div class="card figure">
+      <svg id="body" viewBox="0 0 240 520" role="img" aria-label="Human body diagram that fills in as you unlock each level">
+        <!-- legs -->
+        <rect class="part" data-part="thigh" x="86" y="258" width="32" height="88" rx="14"/>
+        <rect class="part" data-part="thigh" x="122" y="258" width="32" height="88" rx="14"/>
+        <rect class="part" data-part="shin" x="91" y="362" width="24" height="96" rx="11"/>
+        <rect class="part" data-part="shin" x="125" y="362" width="24" height="96" rx="11"/>
+        <circle class="part" data-part="knee" cx="102" cy="352" r="14"/>
+        <circle class="part" data-part="knee" cx="138" cy="352" r="14"/>
+        <ellipse class="part" data-part="foot" cx="100" cy="472" rx="17" ry="12"/>
+        <ellipse class="part" data-part="foot" cx="140" cy="472" rx="17" ry="12"/>
+        <circle class="part" data-part="toes" cx="88" cy="489" r="3.6"/>
+        <circle class="part" data-part="toes" cx="94" cy="491" r="3.6"/>
+        <circle class="part" data-part="toes" cx="100" cy="492" r="3.6"/>
+        <circle class="part" data-part="toes" cx="106" cy="491" r="3.6"/>
+        <circle class="part" data-part="toes" cx="112" cy="489" r="3.6"/>
+        <circle class="part" data-part="toes" cx="128" cy="489" r="3.6"/>
+        <circle class="part" data-part="toes" cx="134" cy="491" r="3.6"/>
+        <circle class="part" data-part="toes" cx="140" cy="492" r="3.6"/>
+        <circle class="part" data-part="toes" cx="146" cy="491" r="3.6"/>
+        <circle class="part" data-part="toes" cx="152" cy="489" r="3.6"/>
+        <!-- arms -->
+        <rect class="part" data-part="upperarm" x="50" y="124" width="22" height="72" rx="10"/>
+        <rect class="part" data-part="upperarm" x="168" y="124" width="22" height="72" rx="10"/>
+        <rect class="part" data-part="forearm" x="50" y="212" width="22" height="66" rx="10"/>
+        <rect class="part" data-part="forearm" x="168" y="212" width="22" height="66" rx="10"/>
+        <circle class="part" data-part="elbow" cx="61" cy="202" r="12"/>
+        <circle class="part" data-part="elbow" cx="179" cy="202" r="12"/>
+        <ellipse class="part" data-part="hand" cx="61" cy="292" rx="12" ry="16"/>
+        <ellipse class="part" data-part="hand" cx="179" cy="292" rx="12" ry="16"/>
+        <!-- neck, torso, shoulders, head -->
+        <rect class="part" data-part="neck" x="109" y="78" width="22" height="30" rx="6"/>
+        <path class="part" data-part="torso" d="M90 104 H150 Q158 104 158 114 V186 Q158 202 154 214 L152 262 H88 L86 214 Q82 202 82 186 V114 Q82 104 90 104 Z"/>
+        <ellipse class="part" data-part="shoulder" cx="76" cy="116" rx="20" ry="13"/>
+        <ellipse class="part" data-part="shoulder" cx="164" cy="116" rx="20" ry="13"/>
+        <ellipse class="part" data-part="head" cx="120" cy="46" rx="28" ry="34"/>
+        <!-- organs (appear when it is their turn) -->
+        <g class="part organ" data-part="brain">
+          <ellipse cx="120" cy="34" rx="21" ry="15"/>
+          <path class="line" d="M120 20 V48 M105 30 Q112 34 108 42 M135 30 Q128 34 132 42"/>
+        </g>
+        <g class="part organ" data-part="lungs">
+          <path d="M115 116 C100 114 90 130 90 150 C90 166 96 170 106 168 C114 166 116 158 116 150 Z"/>
+          <path d="M125 116 C140 114 150 130 150 150 C150 166 144 170 134 168 C126 166 124 158 124 150 Z"/>
+        </g>
+        <path class="part organ" data-part="heart" d="M120 166 C106 156 106 142 114 140 C118 139 120 142 120 145 C120 142 122 139 126 140 C134 142 134 156 120 166 Z"/>
+        <path class="part organ" data-part="stomach" d="M122 176 C140 170 156 176 154 190 C152 202 136 204 128 198 C134 194 134 188 128 186 C124 184 120 182 122 176 Z"/>
+        <g class="part organ" data-part="intestines">
+          <rect x="94" y="208" width="52" height="46" rx="16"/>
+          <path class="line" d="M104 220 Q120 212 136 220 M104 232 Q120 224 136 232 M104 244 Q120 236 136 244"/>
+        </g>
+      </svg>
+      <p class="figcap">Front view. The yellow blinking part is your current level.</p>
+    </div>
+
+    <div>
+      <div class="card">
+        <p class="qhead">Level <b id="lvlNum">1</b> of <span id="lvlTotal"></span></p>
+        <h2 class="qtext" id="qtext"></h2>
+        <div class="options" id="options"></div>
+        <p class="msg note" id="msg" aria-live="polite"></p>
+        <div class="fact" id="fact"></div>
+        <div class="actions">
+          <button class="btn" id="hintBtn" type="button">Show hint</button>
+          <button class="btn primary" id="nextBtn" type="button" style="display:none">Next level</button>
+          <button class="btn" id="resetBtn" type="button">Restart</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Levels</h3>
+        <div class="list" id="listBox"><ol class="levels" id="levels"></ol></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="final" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
+  <canvas id="fx"></canvas>
+  <div class="cert">
+    <div class="icon">&#127881;&#129658;</div>
+    <h2 id="finalTitle">Congratulations!</h2>
+    <p class="big">You are now a Professional Anatomy Doctor!</p>
+    <p id="finalStats"></p>
+    <div class="actions" style="justify-content:center">
+      <button class="btn primary" id="againBtn" type="button">Play again</button>
+      <button class="btn" id="closeBtn" type="button">See the full body</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* ===== EDIT HERE: levels run in this order, head to toe ===== */
+  var PARTS = [
+    {id:"head", name:"Head", type:"part", color:null,
+     hint:"It sits on top of the neck.",
+     fact:"The head holds the brain, eyes, ears, nose and mouth."},
+    {id:"brain", name:"Brain", type:"organ", color:"#e8a0bf",
+     hint:"This organ is protected by the skull.",
+     fact:"The brain controls your thoughts, memory, senses and movement."},
+    {id:"neck", name:"Neck", type:"part", color:null,
+     hint:"It connects the head to the body.",
+     fact:"The neck supports the head and carries the windpipe and the spinal cord."},
+    {id:"shoulder", name:"Shoulder", type:"part", color:null,
+     hint:"Where the arm meets the body.",
+     fact:"The shoulder is a ball-and-socket joint that lets the arm move in many directions."},
+    {id:"torso", name:"Torso", type:"part", color:null,
+     hint:"The main central part of the body, between the neck and the legs.",
+     fact:"The torso (also called the trunk) holds the heart, lungs and digestive organs."},
+    {id:"lungs", name:"Lungs", type:"organ", color:"#f4a6a0",
+     hint:"You use these two organs to breathe.",
+     fact:"The lungs bring oxygen into the blood and remove carbon dioxide when you breathe."},
+    {id:"heart", name:"Heart", type:"organ", color:"#d64550",
+     hint:"This muscular organ pumps blood.",
+     fact:"The heart beats roughly 100,000 times a day to pump blood around the body."},
+    {id:"stomach", name:"Stomach", type:"organ", color:"#f2a65a",
+     hint:"Food goes here after you swallow it.",
+     fact:"The stomach uses acid and muscle action to break food down."},
+    {id:"intestines", name:"Intestines", type:"organ", color:"#e9b6a2",
+     hint:"Long coiled tubes below the stomach.",
+     fact:"The intestines absorb nutrients and water from the food you eat."},
+    {id:"upperarm", name:"Upper arm", type:"part", color:null,
+     hint:"Between the shoulder and the elbow.",
+     fact:"The upper arm contains one long bone called the humerus."},
+    {id:"elbow", name:"Elbow", type:"part", color:null,
+     hint:"The hinge joint in the middle of the arm.",
+     fact:"The elbow joins the upper arm and the forearm and bends like a hinge."},
+    {id:"forearm", name:"Forearm", type:"part", color:null,
+     hint:"Between the elbow and the wrist.",
+     fact:"The forearm has two bones: the radius and the ulna."},
+    {id:"hand", name:"Hand", type:"part", color:null,
+     hint:"At the end of the arm; it has fingers.",
+     fact:"Each hand and wrist together contain 27 bones."},
+    {id:"thigh", name:"Thigh", type:"part", color:null,
+     hint:"The top part of the leg, above the knee.",
+     fact:"The thigh bone (femur) is the longest and strongest bone in the body."},
+    {id:"knee", name:"Knee", type:"part", color:null,
+     hint:"The hinge joint in the middle of the leg.",
+     fact:"The knee is the largest joint in the body."},
+    {id:"shin", name:"Shin", type:"part", color:null,
+     hint:"The front of the lower leg, below the knee.",
+     fact:"The shin covers the tibia, the main bone of the lower leg."},
+    {id:"foot", name:"Foot", type:"part", color:null,
+     hint:"You stand on these.",
+     fact:"Each foot has 26 bones."},
+    {id:"toes", name:"Toes", type:"part", color:null,
+     hint:"The small digits at the end of the foot.",
+     fact:"The big toe plays a major role in balance when you walk."}
+  ];
+  var DECOY_ORGANS = ["Liver","Kidney","Pancreas","Spleen","Bladder"];
+  var TEMPLATES = [
+    "You know the human body better than {p}% of people!",
+    "Nice work! You're ahead of {p}% of people.",
+    "Wow, you know more anatomy than {p}% of people!",
+    "Keep going! You've already beaten {p}% of the crowd."
+  ];
+  var RANKS = [
+    {at:0,   name:"Curious Beginner"},
+    {at:25,  name:"Anatomy Student"},
+    {at:50,  name:"Medical Intern"},
+    {at:75,  name:"Resident Doctor"},
+    {at:100, name:"Professional Anatomy Doctor"}
+  ];
+  /* ===== end of the part you will most likely edit ===== */
+
+  var N = PARTS.length;
+  var KEY = "anatomy_explorer_v1";
+  var state = {solved:0, mistakes:0, sound:true};
+  var answered = false;
+  var opts = null;
+  var finalTimer = 0;
+
+  function $(id){ return document.getElementById(id); }
+  function shuffle(a){
+    var r = a.slice();
+    for (var i = r.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = r[i]; r[i] = r[j]; r[j] = t;
+    }
+    return r;
+  }
+  function load(){
+    try {
+      var s = localStorage.getItem(KEY);
+      if (s){
+        var o = JSON.parse(s);
+        if (o && typeof o.solved === "number"){
+          state.solved = Math.max(0, Math.min(N, Math.floor(o.solved)));
+          state.mistakes = (o.mistakes | 0);
+          if (typeof o.sound === "boolean") state.sound = o.sound;
+        }
+      }
+    } catch (e) {}
+  }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  /* ===== sound ===== */
+  var ac = null;
+  function audio(){
+    if (!ac){
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; }
+    }
+    if (ac && ac.state === "suspended"){ try { ac.resume(); } catch (e) {} }
+    return ac;
+  }
+  function tone(freq, t0, dur, type, vol){
+    if (!state.sound) return;
+    var a = audio(); if (!a) return;
+    var o = a.createOscillator(), g = a.createGain();
+    var t = a.currentTime + t0;
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function sfxCorrect(){
+    [523.25, 659.25, 783.99, 1046.5].forEach(function(f, i){ tone(f, i * 0.09, 0.28, "triangle", 0.16); });
+  }
+  function sfxWrong(){ tone(200, 0, 0.18, "sawtooth", 0.07); tone(150, 0.12, 0.22, "sawtooth", 0.07); }
+  function sfxFinish(){
+    var n = [523.25, 523.25, 523.25, 659.25, 783.99, 1046.5], t = [0, 0.14, 0.28, 0.46, 0.7, 0.98], d = [0.14, 0.14, 0.14, 0.2, 0.26, 0.7];
+    for (var i = 0; i < n.length; i++) tone(n[i], t[i], d[i], "triangle", 0.18);
+  }
+  function sfxPop(){
+    if (!state.sound) return;
+    var a = audio(); if (!a) return;
+    var len = Math.floor(a.sampleRate * 0.18);
+    var buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    var s = a.createBufferSource(); s.buffer = buf;
+    var g = a.createGain(); g.gain.value = 0.16;
+    s.connect(g); g.connect(a.destination); s.start();
+  }
+
+  /* ===== progress helpers ===== */
+  function pctNow(){ return Math.round(state.solved / N * 100); }
+  function rankFor(p){
+    var r = RANKS[0].name;
+    for (var i = 0; i < RANKS.length; i++) if (p >= RANKS[i].at) r = RANKS[i].name;
+    return r;
+  }
+  function praise(){
+    var p = pctNow();
+    if (state.solved >= N) return "Perfect! You unlocked the whole body!";
+    var t = TEMPLATES[(state.solved - 1) % TEMPLATES.length].replace("{p}", String(p));
+    if (state.solved * 2 === N) t += " Halfway there!";
+    return t;
+  }
+  function setMsg(text, kind){
+    var m = $("msg"); m.textContent = text; m.className = "msg " + (kind || "note");
+  }
+  function indexOfId(id){
+    for (var i = 0; i < N; i++) if (PARTS[i].id === id) return i;
+    return -1;
+  }
+
+  /* ===== rendering ===== */
+  function elsFor(id){ return document.querySelectorAll('[data-part="' + id + '"]'); }
+
+  function renderBody(){
+    PARTS.forEach(function(p, i){
+      var els = elsFor(p.id);
+      for (var k = 0; k < els.length; k++){
+        var e = els[k];
+        var isDone = i < state.solved, isCur = (i === state.solved);
+        e.classList.toggle("done", isDone);
+        e.classList.toggle("current", isCur);
+        if (p.type === "organ") e.classList.toggle("show", isDone || isCur);
+        if (isDone && p.color) e.style.fill = p.color; else e.style.fill = "";
+      }
+    });
+  }
+  function renderProgress(){
+    var p = pctNow();
+    $("fill").style.width = p + "%";
+    $("pct").textContent = p + "%";
+    $("barWrap").setAttribute("aria-valuenow", String(p));
+    $("count").textContent = state.solved + " of " + N + " levels unlocked";
+    $("rank").textContent = "Rank: " + rankFor(p);
+  }
+  function renderLevels(){
+    var ol = $("levels"); ol.innerHTML = "";
+    var curBtn = null;
+    PARTS.forEach(function(p, i){
+      var li = document.createElement("li");
+      var b = document.createElement("button");
+      b.type = "button";
+      var cls = i < state.solved ? "done" : (i === state.solved ? "cur" : "lock");
+      b.className = "lvl " + cls;
+      var ic = document.createElement("span"); ic.className = "ic";
+      ic.textContent = cls === "done" ? "✓" : (cls === "cur" ? "▶" : "🔒");
+      var tx = document.createElement("span");
+      tx.textContent = "Level " + (i + 1) + ": " + (cls === "lock" ? "???" : (cls === "cur" ? "Current level" : p.name));
+      b.appendChild(ic); b.appendChild(tx);
+      b.addEventListener("click", function(){ levelClick(i); });
+      li.appendChild(b); ol.appendChild(li);
+      if (cls === "cur") curBtn = b;
+    });
+    var box = $("listBox");
+    if (curBtn) box.scrollTop = Math.max(0, curBtn.offsetTop - box.clientHeight / 2);
+  }
+  function buildOptions(i){
+    var p = PARTS[i], pool = [];
+    PARTS.forEach(function(q, j){ if (j !== i && q.type === p.type) pool.push(q.name); });
+    if (p.type === "organ") pool = pool.concat(DECOY_ORGANS);
+    return shuffle(shuffle(pool).slice(0, 3).concat([p.name]));
+  }
+  function renderQuestion(){
+    var box = $("options"); box.innerHTML = "";
+    $("lvlTotal").textContent = String(N);
+    $("fact").className = "fact";
+    if (state.solved >= N && !answered){
+      $("lvlNum").textContent = String(N);
+      $("qtext").textContent = "All levels unlocked!";
+      setMsg("You completed the whole body. Restart to play again.", "good");
+      $("hintBtn").style.display = "none";
+      $("nextBtn").textContent = "See your certificate";
+      $("nextBtn").style.display = "";
+      return;
+    }
+    var p = PARTS[state.solved];
+    $("lvlNum").textContent = String(state.solved + 1);
+    $("qtext").textContent = p.type === "organ" ? "Which organ is highlighted?" : "Which body part is highlighted?";
+    if (!opts) opts = buildOptions(state.solved);
+    opts.forEach(function(name, idx){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "opt";
+      var k = document.createElement("span"); k.className = "k"; k.textContent = String(idx + 1);
+      var t = document.createElement("span"); t.textContent = name;
+      b.appendChild(k); b.appendChild(t);
+      b.addEventListener("click", function(){ choose(name, b); });
+      box.appendChild(b);
+    });
+    $("hintBtn").style.display = "";
+    $("nextBtn").style.display = "none";
+    setMsg("", "note");
+  }
+  function renderAll(){ renderBody(); renderProgress(); renderLevels(); renderQuestion(); }
+
+  /* ===== game logic ===== */
+  function choose(name, btn){
+    if (answered || state.solved >= N) return;
+    var p = PARTS[state.solved];
+    if (name === p.name){
+      answered = true;
+      var all = document.querySelectorAll("#options .opt");
+      for (var i = 0; i < all.length; i++) all[i].disabled = true;
+      btn.classList.add("correct");
+      state.solved++;
+      save();
+      renderBody(); renderProgress(); renderLevels();
+      sfxCorrect();
+      setMsg(praise() + (state.solved < N ? "  Level " + (state.solved + 1) + " unlocked!" : ""), "good");
+      var f = $("fact"); f.textContent = "Did you know? " + p.fact; f.className = "fact show";
+      $("hintBtn").style.display = "none";
+      $("nextBtn").textContent = state.solved >= N ? "See your certificate" : "Next level";
+      $("nextBtn").style.display = "";
+      if (state.solved >= N){
+        finalTimer = setTimeout(function(){ if (state.solved >= N) showFinal(); }, 1800);
+      }
+    } else {
+      btn.disabled = true; btn.classList.add("wrong");
+      state.mistakes++; save();
+      sfxWrong();
+      setMsg("Not quite. Try again, you can do it!", "warn");
+    }
+  }
+  function levelClick(i){
+    if (i < state.solved){
+      peek(PARTS[i].id);
+      setMsg("Level " + (i + 1) + " was the " + PARTS[i].name + ".", "note");
+    } else if (i === state.solved && !answered){
+      setMsg("That is your current level. Pick the correct name above.", "note");
+    } else {
+      setMsg("Locked! Finish Level " + (state.solved + 1) + " first.", "warn");
+    }
+  }
+  function peek(id){
+    var els = elsFor(id);
+    for (var k = 0; k < els.length; k++) els[k].classList.add("peek");
+    setTimeout(function(){ for (var k2 = 0; k2 < els.length; k2++) els[k2].classList.remove("peek"); }, 1400);
+  }
+  function resetGame(){
+    clearTimeout(finalTimer);
+    hideFinal();
+    state.solved = 0; state.mistakes = 0; answered = false; opts = null;
+    save(); renderAll();
+    setMsg("Fresh start. Good luck!", "note");
+  }
+
+  /* ===== fireworks ===== */
+  var fx = {cv:null, ctx:null, w:0, h:0, dpr:1, run:false, parts:[], rockets:[], raf:0, timer:0};
+  function fxSize(){
+    fx.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fx.w = window.innerWidth; fx.h = window.innerHeight;
+    fx.cv.width = Math.floor(fx.w * fx.dpr); fx.cv.height = Math.floor(fx.h * fx.dpr);
+    fx.ctx.setTransform(fx.dpr, 0, 0, fx.dpr, 0, 0);
+  }
+  function launch(){
+    fx.rockets.push({x: fx.w * (0.15 + Math.random() * 0.7), y: fx.h + 10,
+                     ty: fx.h * (0.12 + Math.random() * 0.35), vy: -(6 + Math.random() * 3),
+                     hue: Math.floor(Math.random() * 360)});
+  }
+  function explode(r){
+    var n = 70;
+    for (var i = 0; i < n; i++){
+      var a = Math.PI * 2 * i / n + Math.random() * 0.1, s = 1 + Math.random() * 4.2;
+      fx.parts.push({x:r.x, y:r.y, vx:Math.cos(a) * s, vy:Math.sin(a) * s, life:0, max:55 + Math.random() * 40, hue:r.hue + Math.random() * 30 - 15});
+    }
+    sfxPop();
+  }
+  function fxFrame(){
+    if (!fx.run) return;
+    var c = fx.ctx, i;
+    c.globalCompositeOperation = "destination-out";
+    c.fillStyle = "rgba(0,0,0,0.22)"; c.fillRect(0, 0, fx.w, fx.h);
+    c.globalCompositeOperation = "lighter";
+    for (i = fx.rockets.length - 1; i >= 0; i--){
+      var r = fx.rockets[i];
+      r.y += r.vy;
+      c.fillStyle = "hsl(" + r.hue + ",100%,70%)";
+      c.beginPath(); c.arc(r.x, r.y, 2.2, 0, Math.PI * 2); c.fill();
+      if (r.y <= r.ty){ explode(r); fx.rockets.splice(i, 1); }
+    }
+    for (i = fx.parts.length - 1; i >= 0; i--){
+      var p = fx.parts[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.vx *= 0.985; p.vy *= 0.985; p.life++;
+      var al = 1 - p.life / p.max;
+      if (al <= 0){ fx.parts.splice(i, 1); continue; }
+      c.fillStyle = "hsla(" + p.hue + ",100%,60%," + al + ")";
+      c.beginPath(); c.arc(p.x, p.y, 2, 0, Math.PI * 2); c.fill();
+    }
+    c.globalCompositeOperation = "source-over";
+    fx.raf = requestAnimationFrame(fxFrame);
+  }
+  function startFX(){
+    fx.cv = $("fx"); fx.ctx = fx.cv.getContext("2d");
+    fxSize();
+    fx.run = true; fx.parts = []; fx.rockets = [];
+    launch(); launch();
+    clearInterval(fx.timer);
+    fx.timer = setInterval(function(){ launch(); if (Math.random() < 0.5) launch(); }, 520);
+    cancelAnimationFrame(fx.raf);
+    fx.raf = requestAnimationFrame(fxFrame);
+  }
+  function stopFX(){
+    fx.run = false; clearInterval(fx.timer); cancelAnimationFrame(fx.raf);
+    if (fx.ctx) fx.ctx.clearRect(0, 0, fx.w, fx.h);
+  }
+  window.addEventListener("resize", function(){ if (fx.run) fxSize(); });
+
+  function showFinal(){
+    clearTimeout(finalTimer);
+    $("finalStats").textContent = "You unlocked all " + N + " levels with " + state.mistakes + (state.mistakes === 1 ? " wrong try." : " wrong tries.");
+    $("final").classList.add("show");
+    startFX();
+    sfxFinish();
+  }
+  function hideFinal(){ $("final").classList.remove("show"); stopFX(); }
+
+  /* ===== events ===== */
+  $("nextBtn").addEventListener("click", function(){
+    if (state.solved >= N){ showFinal(); return; }
+    answered = false; opts = null;
+    renderQuestion();
+  });
+  $("hintBtn").addEventListener("click", function(){
+    if (state.solved < N && !answered) setMsg("Hint: " + PARTS[state.solved].hint, "note");
+  });
+  $("resetBtn").addEventListener("click", resetGame);
+  $("againBtn").addEventListener("click", resetGame);
+  $("closeBtn").addEventListener("click", hideFinal);
+  $("soundBtn").addEventListener("click", function(){
+    state.sound = !state.sound; save();
+    this.textContent = "Sound: " + (state.sound ? "on" : "off");
+    this.setAttribute("aria-pressed", String(state.sound));
+    if (state.sound){ audio(); tone(660, 0, 0.15, "triangle", 0.12); }
+  });
+  $("body").addEventListener("click", function(e){
+    var t = e.target;
+    while (t && t !== this){
+      if (t.getAttribute && t.getAttribute("data-part")){
+        var i = indexOfId(t.getAttribute("data-part"));
+        if (i >= 0) levelClick(i);
+        return;
+      }
+      t = t.parentNode;
+    }
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key >= "1" && e.key <= "4"){
+      var btns = document.querySelectorAll("#options .opt");
+      var b = btns[Number(e.key) - 1];
+      if (b && !b.disabled) b.click();
+    }
+  });
+
+  load();
+  $("soundBtn").textContent = "Sound: " + (state.sound ? "on" : "off");
+  $("soundBtn").setAttribute("aria-pressed", String(state.sound));
+  renderAll();
+})();
+</script>
+</body>
+</html>
